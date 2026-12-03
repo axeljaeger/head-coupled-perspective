@@ -10,6 +10,7 @@ export {
   IRIS_DIAMETER,
 } from './eyePosition.ts';
 export { offAxisFrustum, frustumMatrix, frustumViewMatrix, type OffAxisFrustum } from './offAxis.ts';
+export { stereoEyes } from './stereo.ts';
 export { browserViewport, displayRect, type BrowserViewportOptions } from './viewport.ts';
 export { devicePresets, detectDevice, displayFromDiagonal, type DevicePreset, type DetectionResult } from './devices.ts';
 export * from './filters/index.ts';

@@ -5,7 +5,8 @@ viewer's eyes are, and the scene is rendered with an off-axis projection so
 the screen behaves like a window. Framework-agnostic TypeScript, with an
 optional adapter for three.js.
 
-> Status: pre-release. The API may still change; not published on npm yet.
+> Status: pre-release, part of a finished experiment (see the repository
+> README). Not published on npm.
 
 ```sh
 npm install head-coupled-perspective @mediapipe/tasks-vision
@@ -105,6 +106,17 @@ const view = frustumViewMatrix(f);              // translation by -position
 - `applyOffAxis(camera, eye, rect, near?, far?)`: positions a
   `PerspectiveCamera` and sets its projection matrix. Returns the frustum.
 - `applyFrustum(camera, frustum)`: the same for a precomputed frustum.
+- `AnaglyphRenderer`: red/cyan stereo with one off-axis pass per eye.
+
+```ts
+import { stereoEyes } from 'head-coupled-perspective';
+import { AnaglyphRenderer } from 'head-coupled-perspective/three';
+
+const anaglyph = new AnaglyphRenderer(renderer, 'dubois'); // or 'halfColor' | 'gray' | 'color'
+// each frame:
+const eyes = stereoEyes(eye, 0.063);                      // [left, right], ±IPD/2 around the head
+anaglyph.render(scene, camera, eyes, rect, 0.01, 20);     // red = first eye; reverse for cyan/red glasses
+```
 
 ### Screen and window
 
