@@ -100,3 +100,16 @@ test('iris-based IPD estimate', async () => {
   const f = focalLengthPx(obs.imageWidth, camera.hfovDeg);
   close(estimateIpd({ ...obs, irisDiameterPx: (IRIS_DIAMETER * f) / 0.6 })!, viewer.ipd);
 });
+
+test('stereo eyes straddle the tracked centre', async () => {
+  const { stereoEyes } = await import('../src/stereo.ts');
+  const [l, r] = stereoEyes([0.1, 0.02, 0.6], 0.064);
+  close(l[0], 0.068);
+  close(r[0], 0.132);
+  assert.deepEqual([l[1], l[2], r[1], r[2]], [0.02, 0.6, 0.02, 0.6]);
+  const [l2, r2] = stereoEyes([0.1, 0, 0.6], 0.064, 'left');
+  close(l2[0], 0.1);
+  close(r2[0], 0.164);
+  const [l3] = stereoEyes([0.1, 0, 0.6], 0.064, 'right');
+  close(l3[0], 0.036);
+});

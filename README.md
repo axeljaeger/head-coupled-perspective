@@ -1,8 +1,40 @@
 # head-coupled-perspective
 
+> **Status: finished experiment.** This repository is archived as the result
+> of an evaluation. It works and the demo stays online, but it is not
+> developed further. See [Conclusion](#conclusion).
+
 Head-coupled perspective (HCP) for the browser, written in TypeScript. The
 webcam estimates where your eyes are, and the 3D scene is rendered with an
 off-axis projection so the monitor behaves like a window into the scene.
+An optional red/cyan anaglyph mode adds stereo, so mono head coupling and
+stereo head coupling can be compared directly.
+
+## Question and conclusion
+<a id="conclusion"></a>
+
+**Question:** is head-coupled perspective with nothing but a desktop webcam
+convincing enough to improve a 3D-CAD-style viewer?
+
+**Answer (personal verdict after testing on a MacBook Air M4):** it is fun,
+but the real "wow" 3D impression does not appear. The tracking itself is good
+enough: with the Kalman filter and latency compensation the image follows the
+head smoothly at about 17 ms from capture to result. The CAD model floating in
+front of the screen works best; the window scene with bars felt unnatural.
+What is missing is not precision but depth cues: with both eyes open, stereo
+vision keeps telling the brain that the screen is flat. Closing one eye helps,
+but nobody works like that.
+
+The anaglyph mode was added at the end to compare mono and stereo head
+coupling (press <kbd>S</kbd>). It is the classic "fish tank VR" setup
+(see [Prior art](#prior-art)): head-coupled perspective plus stereo, which
+the literature found to work better than either cue alone.
+
+Open idea, not pursued: **calibration with glasses of known geometry**
+(for example passive markers at a known distance on a frame). That would
+give the eye distance, and with it the viewing distance, without the
+tape-measure step below, and could also make tracking more robust. The
+library already has the hook for it (`setViewer({ ipd })`).
 
 The repository has two parts:
 
@@ -66,7 +98,29 @@ staying still) can reveal the error.
 4. Press <kbd>F</kbd> for fullscreen. In windowed mode the window position is
    taken into account, but browser chrome can make it slightly off.
 5. Close one eye. With both eyes open, stereo vision tells your brain the
-   screen is flat, which weakens the effect a lot.
+   screen is flat, which weakens the effect a lot. Or switch to the anaglyph
+   mode and put on red/cyan glasses (next section).
+
+## Anaglyph mode (stereo)
+
+<kbd>S</kbd> or *Effekt → Darstellung* switches between **Mono** (one
+perspective for the tracked eye position) and **Anaglyph Rot/Cyan**. In
+anaglyph mode each eye gets its own off-axis projection through the screen,
+at ±half the eye distance (*Augenabstand*, default 6.3 cm; better: measure
+it with the iris button) around the tracked head position. Head coupling
+(<kbd>H</kbd>) works independently, so all four combinations can be compared:
+static mono, head-coupled mono, static stereo, head-coupled stereo.
+
+- Red filter on the left eye is the default; *Farben tauschen* is for glasses
+  worn the other way round.
+- *Farbmischung*: **Dubois** (default, least-squares colour matrices, little
+  ghosting), **Halbfarbig** (left eye grey, right eye in colour),
+  **Grau** (most comfortable, no colour) and **Farbig** (plain channel split;
+  pure red or blue objects are then seen by one eye only).
+- The eye offset is always the physical eye distance; *Verstärkung x/y* only
+  scales the head movement.
+- Cheap paper glasses and monitor colours never match perfectly, so some
+  ghosting remains. That is a limit of anaglyph, not of the tracking.
 
 ## Camera mode
 
@@ -80,6 +134,7 @@ changes the field of view, so recalibrate the distance afterwards.
 | Key | Action |
 | --- | --- |
 | <kbd>H</kbd> | Head coupling on/off, for A/B comparison with a static view |
+| <kbd>S</kbd> | Mono / red-cyan anaglyph stereo |
 | <kbd>G</kbd> | Smoothing filter on/off |
 | <kbd>K</kbd> | Switch between One Euro and Kalman filter |
 | <kbd>F</kbd> | Fullscreen |
@@ -119,6 +174,9 @@ Library (`packages/head-coupled-perspective/src`):
 - `tracker.ts`: ties source, estimate, filter and latency compensation together.
 - `offAxis.ts`, `three.ts`: asymmetric frustum with the physical screen as the
   window ("generalized perspective projection"), plain and for three.js.
+- `stereo.ts`, `AnaglyphRenderer` in `three.ts`: left/right eye positions
+  around the tracked head, one off-axis pass per eye into a render target,
+  mixed to red/cyan with a colour matrix.
 
 Demo (`demo/src`): settings UI, debug overlay, and scenes in screen space
 (metres, screen plane at z = 0).
@@ -134,8 +192,42 @@ npm run build:lib   # ESM + .d.ts into packages/head-coupled-perspective/dist
 The demo imports the library from source (Vite alias and TS paths), so edits
 to the library hot-reload without a build step.
 
-Prior art: Johnny Lee's Wii Remote head tracking demo (2007), which used two
-IR LEDs on glasses and the Wii Remote's IR camera.
+## Prior art
+<a id="prior-art"></a>
+
+Head-coupled perspective is more than 30 years old. The term "fish tank
+virtual reality" comes from Ware, Arthur and Booth: a monitor with a
+perspective coupled to the head position, optionally with stereo glasses.
+In their experiments head coupling helped more than stereo alone, and the
+combination of both gave the best results. This project reproduces that setup
+with a webcam instead of a mechanical or electromagnetic tracker.
+
+- C. Ware, K. Arthur, K. S. Booth: **Fish tank virtual reality.**
+  Proc. INTERCHI '93 (CHI '93 / INTERACT '93), ACM, 1993, pp. 37–42.
+  [doi:10.1145/169059.169066](https://doi.org/10.1145/169059.169066)
+- K. W. Arthur, K. S. Booth, C. Ware: **Evaluating 3D task performance for
+  fish tank virtual worlds.** ACM Transactions on Information Systems 11(3),
+  July 1993, pp. 239–265.
+  [doi:10.1145/159161.155359](https://doi.org/10.1145/159161.155359)
+- M. Deering: **High resolution virtual reality.** Proc. SIGGRAPH '92,
+  Computer Graphics 26(2), 1992, pp. 195–202.
+  [doi:10.1145/142920.134039](https://doi.org/10.1145/142920.134039)
+  Head-tracked stereo on a workstation monitor, including corrections for
+  the curved, refracting CRT glass.
+- C. Cruz-Neira, D. J. Sandin, T. A. DeFanti: **Surround-screen
+  projection-based virtual reality: the design and implementation of the
+  CAVE.** Proc. SIGGRAPH '93, ACM, 1993, pp. 135–142. The same off-axis
+  projection, applied to several projection walls around the viewer.
+- J. C. Lee: **Hacking the Nintendo Wii Remote.** IEEE Pervasive Computing,
+  July–September 2008.
+  [doi:10.1109/MPRV.2008.53](https://doi.org/10.1109/MPRV.2008.53)
+  Covers his widely seen 2007 demo "Head tracking for desktop VR displays
+  using the Wii Remote": two IR LEDs on glasses, tracked by the Wii Remote's
+  IR camera. This demo was the inspiration for this project.
+- E. Dubois: **A projection method to generate anaglyph stereo images.**
+  Proc. ICASSP 2001, IEEE, pp. 1661–1664.
+  [doi:10.1109/ICASSP.2001.941256](https://doi.org/10.1109/ICASSP.2001.941256)
+  Source of the colour matrices used in the anaglyph mode.
 
 ## License
 
