@@ -9,6 +9,7 @@ import {
   devicePresets,
   displayFromDiagonal,
   estimateIpd,
+  stereoEyes,
   type CameraMode,
   type DevicePreset,
   type DisplayGeometry,
@@ -17,7 +18,7 @@ import {
   type ScreenRect,
   type Vec3,
 } from 'head-coupled-perspective';
-import { applyOffAxis } from 'head-coupled-perspective/three';
+import { AnaglyphRenderer, applyOffAxis } from 'head-coupled-perspective/three';
 import type { DemoScene } from './scenes/types';
 import { TargetsScene } from './scenes/targetsScene';
 import { CadScene } from './scenes/cadScene';
@@ -42,6 +43,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true, log
 renderer.setPixelRatio(window.devicePixelRatio);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera();
+const anaglyph = new AnaglyphRenderer(renderer);
 let demo: DemoScene | null = null;
 
 function setScene(name: Settings['scene']): void {
@@ -235,6 +237,7 @@ function updateDebugText(eyeAbs: Vec3, vp: ScreenRect): void {
   const avg = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
   const lines = [
     `Eingabe     ${settings.input === 'mouse' ? 'Maus' : tracking ? 'Webcam: Gesicht erkannt' : 'Webcam: kein Gesicht'}`,
+    `Darstellung ${settings.stereo === 'anaglyph' ? `Anaglyph ${settings.anaglyphSwap ? 'Cyan/Rot' : 'Rot/Cyan'}, ${settings.anaglyphMode}` : 'Mono'}`,
     `Kopplung    ${settings.headCoupling ? 'an' : 'AUS (statisch)'}, Filter ${settings.filterEnabled ? (settings.filterType === 'kalman' ? 'Kalman' : 'One Euro') : 'AUS'}`,
     `Auge (cm)   x${cm(eye.x)} y${cm(eye.y)} z${cm(eye.z)}`,
     `Fenster     ${(vp.width * 100).toFixed(1)} x ${(vp.height * 100).toFixed(1)} cm`,
@@ -407,6 +410,15 @@ filt.add(settings, 'predictionMs', 0, 100, 1).name('Zusätzl. Vorhersage (ms)').
 
 const effect = gui.addFolder('Effekt');
 const couplingCtl = effect.add(settings, 'headCoupling').name('Kopfkopplung (H)').onChange(persist);
+const stereoCtl = effect
+  .add(settings, 'stereo', { Mono: 'mono', 'Anaglyph Rot/Cyan': 'anaglyph' })
+  .name('Darstellung (S)')
+  .onChange(persist);
+effect
+  .add(settings, 'anaglyphMode', { Dubois: 'dubois', Halbfarbig: 'halfColor', Grau: 'gray', Farbig: 'color' })
+  .name('Anaglyph: Farbmischung')
+  .onChange(persist);
+effect.add(settings, 'anaglyphSwap').name('Anaglyph: Farben tauschen').onChange(persist);
 effect.add(settings, 'gainXY', 0, 3, 0.05).name('Verstärkung x/y').onFinishChange(persist);
 effect.add(settings, 'gainZ', 0, 3, 0.05).name('Verstärkung z').onFinishChange(persist);
 const sceneCtl = effect
@@ -455,6 +467,11 @@ window.addEventListener('keydown', (e) => {
     case 'h':
       settings.headCoupling = !settings.headCoupling;
       couplingCtl.updateDisplay();
+      persist();
+      break;
+    case 's':
+      settings.stereo = settings.stereo === 'anaglyph' ? 'mono' : 'anaglyph';
+      stereoCtl.updateDisplay();
       persist();
       break;
     case 'k':
@@ -579,9 +596,18 @@ function frame(now: number): void {
   layoutIfNeeded(vp);
   const eye = currentEye(vp);
   syncTracker();
-  applyOffAxis(camera, eye, vp, 0.01, demo?.far ?? 20);
+  const far = demo?.far ?? 20;
   demo?.update(dt);
-  renderer.render(scene, camera);
+  if (settings.stereo === 'anaglyph') {
+    // The eye offset is physical (IPD), independent of the gain settings.
+    const eyes = stereoEyes(eye, settings.ipdCm / 100, settings.headCoupling && settings.input === 'webcam' ? settings.eye : 'center');
+    if (settings.anaglyphSwap) eyes.reverse();
+    anaglyph.mode = settings.anaglyphMode;
+    anaglyph.render(scene, camera, eyes, vp, 0.01, far);
+  } else {
+    applyOffAxis(camera, eye, vp, 0.01, far);
+    renderer.render(scene, camera);
+  }
   updateDebugText(eye, vp);
   if (debugMessage) debugText.textContent += `\n${debugMessage}`;
   requestAnimationFrame(frame);

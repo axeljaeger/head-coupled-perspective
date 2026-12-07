@@ -49,6 +49,17 @@ export interface Settings {
   gainZ: number;
   /** Turn head coupling off to compare with a static camera. */
   headCoupling: boolean;
+  /**
+   * Mono renders one perspective for the tracked eye position. Anaglyph
+   * renders one off-axis perspective per eye (±IPD/2 around the tracked
+   * position) for red/cyan glasses, to compare head coupling with and
+   * without stereo.
+   */
+  stereo: 'mono' | 'anaglyph';
+  /** Anaglyph: how the eye images are mixed, see AnaglyphMode in the library. */
+  anaglyphMode: 'dubois' | 'halfColor' | 'gray' | 'color';
+  /** Anaglyph: cyan on the left eye instead of red. */
+  anaglyphSwap: boolean;
 
   // Presentation
   scene: 'targets' | 'cad' | 'window';
@@ -82,6 +93,9 @@ export const defaultSettings: Settings = {
   gainXY: 1,
   gainZ: 1,
   headCoupling: true,
+  stereo: 'mono',
+  anaglyphMode: 'dubois',
+  anaglyphSwap: false,
   scene: 'targets',
   cadZCm: 10,
   showDebug: true,
